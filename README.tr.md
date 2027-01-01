@@ -139,8 +139,8 @@ Copa, imajın içinde tanımlı repoyu kullanır. İki yol var:
 ## Durum ve katkı
 
 Kalafat yeni bir proje. CI, bütün akışı kind içindeki gerçek bir Harbor ile, özel CA ve apt yönlendirmesiyle dener.
-Dış proxy, Harbor proxy cache ve arm64 node desteği var, ama henüz testi yok. Kalafat çok sayıda
-üretim ortamında da kullanılmadı. Önce `dryRun`, sonra test ortamıyla başlayın.
+Dış proxy, Harbor proxy cache ve arm64 node desteği var, ama henüz testi yok. Kalafat henüz
+üretim ortamında kullanılmadı. Önce `dryRun`, sonra test ortamıyla başlayın.
 
 Issue ve pull request'leri Türkçe veya İngilizce açabilirsiniz: [CONTRIBUTING.md](CONTRIBUTING.md).
 Lisans: [Apache-2.0](LICENSE).
