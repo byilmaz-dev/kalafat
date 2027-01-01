@@ -1,0 +1,131 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  {{- with .Values.timeZone }}
+  timeZone: {{ . | quote }}
+  {{- end }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: {{ .Values.activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: kalafat
+            app.kubernetes.io/instance: {{ .Release.Name }}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          imagePullSecrets:
+            - name: {{ .Values.harbor.credentialsSecret }}
+          {{- with .Values.nodeSelector }}
+          nodeSelector: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          initContainers:
+            {{- if .Values.aptMirrors }}
+            - name: apt-mirror
+              image: {{ .Values.aptMirrorImage }}
+              restartPolicy: Always
+              command: [nginx, -c, /config/nginx.conf, -g, "daemon off;"]
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 101
+                runAsGroup: 101
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+                seccompProfile: {type: RuntimeDefault}
+              resources:
+                requests: {cpu: 20m, memory: 32Mi}
+                limits: {memory: 128Mi}
+              volumeMounts:
+                - {name: nginx-tmp, mountPath: /tmp}
+                - {name: config, mountPath: /config, readOnly: true}
+                {{- if .Values.caConfigMap }}
+                - {name: ca, mountPath: /ca, readOnly: true}
+                {{- end }}
+            {{- end }}
+            # Native sidecar: Kubernetes stops it when the patcher exits, so the Job completes.
+            - name: buildkitd
+              image: {{ .Values.buildkit.image }}
+              restartPolicy: Always
+              args:
+                - --config=/config/buildkitd.toml
+                - --addr=unix:///run/buildkit/buildkitd.sock
+                - --oci-worker-no-process-sandbox
+              env: {{- include "kalafat.proxyEnv" . | nindent 16 }}
+              startupProbe:
+                exec:
+                  command: [buildctl, --addr, "unix:///run/buildkit/buildkitd.sock", debug, workers]
+                periodSeconds: 3
+                failureThreshold: 40
+              # Rootless BuildKit cannot create its user namespace without these two profiles.
+              securityContext:
+                runAsUser: 1000
+                runAsGroup: 1000
+                seccompProfile: {type: Unconfined}
+                appArmorProfile: {type: Unconfined}
+              resources: {{- toYaml .Values.resources.buildkit | nindent 16 }}
+              volumeMounts:
+                - {name: socket, mountPath: /run/buildkit}
+                - {name: buildkit, mountPath: /home/user/.local/share/buildkit}
+                - {name: config, mountPath: /config, readOnly: true}
+                {{- if .Values.caConfigMap }}
+                - {name: ca, mountPath: /ca, readOnly: true}
+                {{- end }}
+          containers:
+            - name: patcher
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+              env:
+                - {name: DOCKER_CONFIG, value: /docker}
+                {{- if .Values.caConfigMap }}
+                - {name: EXTRA_CA_FILE, value: /ca/ca.crt}
+                {{- end }}
+                {{- include "kalafat.proxyEnv" . | nindent 16 }}
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 1000
+                runAsGroup: 1000
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+                seccompProfile: {type: RuntimeDefault}
+              resources: {{- toYaml .Values.resources.patcher | nindent 16 }}
+              volumeMounts:
+                - {name: socket, mountPath: /run/buildkit}
+                - {name: work, mountPath: /work}
+                - {name: config, mountPath: /config, readOnly: true}
+                - {name: docker, mountPath: /docker, readOnly: true}
+                {{- if .Values.caConfigMap }}
+                - {name: ca, mountPath: /ca, readOnly: true}
+                {{- end }}
+          volumes:
+            - name: socket
+              emptyDir: {}
+            {{- if .Values.aptMirrors }}
+            - name: nginx-tmp
+              emptyDir: {}
+            {{- end }}
+            - name: work
+              emptyDir: {sizeLimit: {{ .Values.storage.work }}}
+            - name: buildkit
+              emptyDir: {sizeLimit: {{ .Values.storage.buildkit }}}
+            - name: config
+              configMap:
+                name: {{ .Release.Name }}
+            - name: docker
+              secret:
+                secretName: {{ .Values.harbor.credentialsSecret }}
+                items:
+                  - {key: .dockerconfigjson, path: config.json}
+            {{- if .Values.caConfigMap }}
+            - name: ca
+              configMap:
+                name: {{ .Values.caConfigMap }}
+            {{- end }}

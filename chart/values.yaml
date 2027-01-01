@@ -1,0 +1,78 @@
+# Every night at 02:00
+schedule: "0 2 * * *"
+timeZone: ""            # for example Europe/Istanbul; empty = the cluster's time zone
+
+# true: scan and report only, push nothing. Keep it on for the first run.
+dryRun: true
+
+harbor:
+  host: harbor.example.com
+  # Secret of type kubernetes.io/dockerconfigjson with a Harbor robot account
+  credentialsSecret: harbor-kalafat
+
+# ConfigMap with a ca.crt key, if Harbor uses a private CA
+caConfigMap: ""
+
+# Your images. The optional helm block makes Kalafat log a ready-to-run upgrade command.
+images: []
+# - repository: apps/orders-api              # project/repository
+#   tagPattern: '^v?[0-9]+\.[0-9]+\.[0-9]+$'
+#   maxTags: 1                               # how many of the most recently pushed tags
+#   helm:
+#     release: orders-api
+#     namespace: prod
+#     chart: oci://harbor.example.com/charts/orders-api
+#     version: 1.4.2                         # the chart version installed now
+#     tagKey: image.tag
+
+severities: [CRITICAL, HIGH]
+
+# Platforms other than the node's own need QEMU/binfmt on the nodes.
+platforms: [linux/amd64]
+
+# Outbound proxy. Copa also passes it to the package download steps.
+proxy:
+  http: ""
+  https: ""
+  noProxy: ""           # the Harbor host is added automatically
+
+# Internal Debian/Ubuntu mirrors. Leave empty if your images already use them.
+# An nginx in the pod redirects apt requests for the http:// address on the left
+# to the address on the right. https:// sources cannot be redirected.
+aptMirrors: {}
+#   deb.debian.org/debian: https://mirror.example.com/debian
+#   deb.debian.org/debian-security: https://mirror.example.com/debian-security
+#   archive.ubuntu.com/ubuntu: https://mirror.example.com/ubuntu
+#   security.ubuntu.com/ubuntu: https://mirror.example.com/ubuntu
+aptMirrorImage: docker.io/nginxinc/nginx-unprivileged:1.30.6-alpine-slim
+
+image:
+  repository: ghcr.io/byilmaz-dev/kalafat
+  tag: ""               # defaults to the chart's appVersion
+
+buildkit:
+  image: docker.io/moby/buildkit:v0.35.2-rootless
+  # Upstream -> Harbor proxy cache (must be a public project), for example
+  # ghcr.io: harbor.example.com/ghcr-proxy
+  mirrors: {}
+
+# Empty = Trivy's default (mirror.gcr.io, then ghcr.io). For example
+# harbor.example.com/ghcr-proxy/aquasecurity/trivy-db:2
+trivyDbRepository: ""
+
+patchTimeout: 15m
+activeDeadlineSeconds: 14400
+
+resources:
+  patcher:
+    requests: {cpu: 200m, memory: 512Mi}
+    limits: {memory: 2Gi}
+  buildkit:
+    requests: {cpu: 500m, memory: 1Gi}
+    limits: {memory: 4Gi}
+
+storage:
+  work: 10Gi
+  buildkit: 30Gi
+
+nodeSelector: {}

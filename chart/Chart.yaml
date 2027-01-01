@@ -1,0 +1,11 @@
+apiVersion: v2
+name: kalafat
+description: Patch OS vulnerabilities in your Harbor images without rebuilding them
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+# Native sidecars (1.29) and the appArmorProfile field (1.30)
+kubeVersion: ">=1.30.0-0"
+home: https://github.com/byilmaz-dev/kalafat
+sources: [https://github.com/byilmaz-dev/kalafat]
+keywords: [harbor, security, cve, trivy, copacetic, image-patching]
