@@ -133,7 +133,7 @@ security suites, syncs at least daily, and is signed with a key that the images 
 
 Kalafat is young. CI runs the whole flow against a real Harbor in kind, with real Debian and Alpine images,
 a private CA and an apt mirror redirect. Outbound proxies, Harbor proxy caches and arm64 nodes are supported
-but not covered by a test yet, and Kalafat has not seen many production clusters. Start with `dryRun`, then a test environment.
+but not covered by a test yet, and Kalafat has not been used in production yet. Start with `dryRun`, then a test environment.
 
 ## Contributing
 
